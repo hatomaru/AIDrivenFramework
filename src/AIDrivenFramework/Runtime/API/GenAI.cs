@@ -2,6 +2,7 @@ using AIDrivenFW.Config;
 using AIDrivenFW.Core;
 using Cysharp.Threading.Tasks;
 using System;
+using System.Collections.Concurrent;
 using System.Threading;
 using UnityEngine;
 
@@ -23,6 +24,56 @@ namespace AIDrivenFW.API
     {
         private AIExecutorContext executor;
         private GenAICore core;
+        internal (string Backend, Uri Endpoint) GenerationRoute
+        {
+            get
+            {
+                switch (executor?.GenerateExecutor)
+                {
+                    case LlamaCliExecutor _: return ("llama.cpp CLI", null);
+                    case LlamaHTTPExecutor llama: return ("llama.cpp Server", llama.GenerationEndpoint);
+                    case OllamaHTTPExecutor ollama: return ("Ollama", ollama.GenerationEndpoint);
+                    case HttpJsonExecutor http: return ("HTTP", http.Endpoint);
+                    default: return default;
+                }
+            }
+        }
+
+        private long nextRequestId;
+        private readonly ConcurrentDictionary<long, CancellationTokenSource> activeRequests =
+            new ConcurrentDictionary<long, CancellationTokenSource>();
+
+        /// <summary>Requests cancellation of an active generation by its notification ID.</summary>
+        /// <returns>Whether this call claimed the request for cancellation.</returns>
+        public bool TryCancelGeneration(long requestId)
+        {
+            if (!activeRequests.TryRemove(requestId, out var cancellation)) return false;
+
+            cancellation.Cancel();
+            return true;
+        }
+
+        /// <summary>Reports each accepted request by ID, scoped to this GenAI instance.</summary>
+        /// <remarks>Callbacks run on the reporting thread. Unsubscribe when the listener is disabled.</remarks>
+        public event Action<long, GenerationPhase> GenerationPhaseChanged;
+
+        private void ReportGenerationPhase(long requestId, GenerationPhase phase)
+        {
+            var listeners = GenerationPhaseChanged;
+            if (listeners == null) return;
+
+            foreach (Action<long, GenerationPhase> listener in listeners.GetInvocationList())
+            {
+                try
+                {
+                    listener(requestId, phase);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+            }
+        }
 
         // Accept a raw executor used in tests and for convenience. Wrap into AIProcessCoordinator.
         public GenAI(IGenerateExecutor generateExecutor)
@@ -184,37 +235,62 @@ namespace AIDrivenFW.API
                 core = activeCore;
             }
 
-            using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            // A stop caller can retain this source after the request exits. The linked
+            // source owns and disposes the registration; this source has no wait handle.
+            var stop = new CancellationTokenSource();
+            using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(ct, stop.Token);
             using var timeoutRegistration = requestCts.CancelAfterSlim(timeoutMs, DelayType.Realtime);
             CancellationToken requestToken = requestCts.Token;
+            long requestId = Interlocked.Increment(ref nextRequestId);
+            activeRequests[requestId] = stop;
+            void Report(GenerationPhase phase)
+            {
+                if (phase == GenerationPhase.Completed || phase == GenerationPhase.Canceled ||
+                    phase == GenerationPhase.Failed)
+                {
+                    activeRequests.TryRemove(requestId, out _);
+                }
+                ReportGenerationPhase(requestId, phase);
+            }
+            Report(GenerationPhase.Preparing);
 
             try
             {
                 string result;
                 try
                 {
-                    result = await activeCore.GenerateAsync(input, genAIConfig, onUpdate, progress, requestToken, timeoutMs, structuredOutput);
+                    result = await activeCore.GenerateWithStatusAsync(input, genAIConfig, onUpdate, progress, requestToken, timeoutMs, structuredOutput, Report);
                 }
                 catch (GenAIExecutionException ex) when (retryAfterInitialization && executor.ProcessExecutor != null && executor.ArgumentsExecutor != null)
                 {
                     Debug.LogWarning($"AI generation failed after {ex.Attempts} attempts. Initializing and retrying once: {ex.Message}");
+                    Report(GenerationPhase.Preparing);
                     if (!await AIDrivenInitializer.Initialize(requestToken, this))
                         throw; // Respect refusal instead of generating again after setup closes.
-                    result = await activeCore.GenerateAsync(input, genAIConfig, onUpdate, progress, requestToken, timeoutMs, structuredOutput);
+                    result = await activeCore.GenerateWithStatusAsync(input, genAIConfig, onUpdate, progress, requestToken, timeoutMs, structuredOutput, Report);
                 }
 
                 requestToken.ThrowIfCancellationRequested();
                 Debug.Log("AI generation result: " + result);
+                Report(GenerationPhase.Completed);
                 return result;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested || stop.IsCancellationRequested)
             {
+                Report(GenerationPhase.Canceled);
                 ct.ThrowIfCancellationRequested();
+                stop.Token.ThrowIfCancellationRequested();
                 throw;
             }
             catch (OperationCanceledException ex) when (requestToken.IsCancellationRequested)
             {
+                Report(GenerationPhase.Failed);
                 throw new TimeoutException($"AI generation timed out after {timeoutMs} ms.", ex);
+            }
+            catch
+            {
+                Report(GenerationPhase.Failed);
+                throw;
             }
         }
 

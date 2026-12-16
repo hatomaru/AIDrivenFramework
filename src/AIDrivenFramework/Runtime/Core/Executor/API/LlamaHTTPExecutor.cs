@@ -57,6 +57,7 @@ public class LlamaHTTPExecutor : IProcessExecutor, IGenerateExecutor, IArguments
     private const string ServerHost = "127.0.0.1";
     private const int ServerPort = 8080;
     private string ServerUrl => $"http://{ServerHost}:{ServerPort}";
+    internal Uri GenerationEndpoint => new Uri($"{ServerUrl}/v1/chat/completions");
 
     private AIProcess aiProcess;
     private GenAIConfig ownedProcessConfig;
@@ -187,7 +188,7 @@ public class LlamaHTTPExecutor : IProcessExecutor, IGenerateExecutor, IArguments
         cts.CancelAfter(timeoutMs);
 
         var responseBuilder = new StringBuilder();
-        var url = $"{ServerUrl}/v1/chat/completions";
+        var url = GenerationEndpoint.AbsoluteUri;
         try
         {
             if (stream)

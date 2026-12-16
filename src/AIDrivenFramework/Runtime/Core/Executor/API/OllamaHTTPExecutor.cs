@@ -29,6 +29,7 @@ public class OllamaHTTPExecutor : IProcessExecutor, IGenerateExecutor, IArgument
     private const string ServerHost = "127.0.0.1";
     private const int ServerPort = 11434;
     private string ServerUrl => $"http://{ServerHost}:{ServerPort}";
+    internal Uri GenerationEndpoint => new Uri($"{ServerUrl}/api/generate");
 
     private const string DefaultModel = "llama3";
     private string modelName = DefaultModel;
@@ -198,7 +199,7 @@ public class OllamaHTTPExecutor : IProcessExecutor, IGenerateExecutor, IArgument
         cts.CancelAfter(timeoutMs);
 
         var responseBuilder = new StringBuilder();
-        var url = $"{ServerUrl}/api/generate";
+        var url = GenerationEndpoint.AbsoluteUri;
 
         try
         {

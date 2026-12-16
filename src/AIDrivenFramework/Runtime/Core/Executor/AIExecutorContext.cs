@@ -34,7 +34,7 @@ namespace AIDrivenFW.Core
         }
 
         internal async UniTask<string> GenerateAsync(string input, GenAIConfig config, bool retry,
-            Action<string> onUpdate, IProgress<float> progress, CancellationToken ct, int timeoutMs)
+            Action<string> onUpdate, IProgress<float> progress, CancellationToken ct, int timeoutMs, Action onGenerating = null)
         {
             ct.ThrowIfCancellationRequested();
             if (ProcessExecutor != null)
@@ -55,6 +55,8 @@ namespace AIDrivenFW.Core
                     await ProcessExecutor.StartProcessAsync(ct, config, progress, timeoutMs);
                 }
             }
+            ct.ThrowIfCancellationRequested();
+            onGenerating?.Invoke();
             return await GenerateOnceAsync(config?.sysPrompt ?? string.Empty, input, onUpdate, progress, ct, timeoutMs);
         }
 
