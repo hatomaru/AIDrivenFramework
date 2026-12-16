@@ -14,6 +14,11 @@ namespace AIDrivenFW.API
         const string setupSceneName = "AIDrivenSetup";
         static bool setupSucceeded;
 
+        private static int activePreparations;
+
+        /// <summary>Indicates whether any initialization call is checking or preparing the runtime.</summary>
+        public static bool IsPreparing => Volatile.Read(ref activePreparations) > 0;
+
         /// <summary>Called by the setup scene before it closes, including refusal.</summary>
         public static void ReportSetupResult(bool succeeded) => setupSucceeded = succeeded;
 
@@ -27,6 +32,19 @@ namespace AIDrivenFW.API
         public async static UniTask<bool> Initialize(CancellationToken ct = default,GenAI defaultGenAI = null)
         {
             ct.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref activePreparations);
+            try
+            {
+                return await PrepareAsync(ct, defaultGenAI);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activePreparations);
+            }
+        }
+
+        private static async UniTask<bool> PrepareAsync(CancellationToken ct, GenAI defaultGenAI)
+        {
             bool isPrepare = await FileManager.IsPrepared(ct,defaultGenAI);
             ct.ThrowIfCancellationRequested();
             UnityEngine.Debug.Log("Preparation Result: " + isPrepare);

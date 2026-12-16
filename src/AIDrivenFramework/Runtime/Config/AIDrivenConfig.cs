@@ -76,6 +76,36 @@ namespace AIDrivenFW.Config
         [SerializeField] private ModelInfoConfig[] _ollamaRecommendModelInfos = CreateRecommendedModels(true);
         [SerializeField] private ModelInfoConfig[] _recommendModelInfos = CreateRecommendedModels(false);
 
+        public enum FrameworkLanguage
+        {
+            System,
+            English,
+            Japanese
+        }
+
+        [Header("Language")]
+        [Tooltip("Default language for framework UI. System follows the device language when supported.")]
+        [SerializeField] private FrameworkLanguage _defaultLanguage;
+
+        [Header("AI Status Display")]
+        [Tooltip("Show and hide player AI status immediately, without fades or slides.")]
+        [SerializeField] private bool _reducePlayerStatusMotion;
+
+        public static SystemLanguage DefaultLanguage
+        {
+            get
+            {
+                switch (Instance?._defaultLanguage)
+                {
+                    case FrameworkLanguage.English: return SystemLanguage.English;
+                    case FrameworkLanguage.Japanese: return SystemLanguage.Japanese;
+                    default: return Application.systemLanguage == SystemLanguage.Japanese
+                        ? SystemLanguage.Japanese : SystemLanguage.English;
+                }
+            }
+        }
+        public bool ReducePlayerStatusMotion => _reducePlayerStatusMotion;
+
         // Keep the serialized default at zero so assets from before this migration are detected.
         // Increment only when a new recommended-model catalog should be offered to existing users.
         public const int RecommendedModelsRevision = 0;
@@ -236,6 +266,8 @@ namespace AIDrivenFW.Config
         /// </summary>
         public void ResetToDefaults()
         {
+            _defaultLanguage = FrameworkLanguage.System;
+            _reducePlayerStatusMotion = false;
             _baseFilePath = s_baseFilePath;
             _aiSoftwareFileName = s_aiSoftwareFileName;
             _tempFilePath = s_tempFilePath;

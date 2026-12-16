@@ -89,7 +89,7 @@ public sealed class PlayerSetupScreen : MonoBehaviour
     {
         if (Canvas == null || Slides == null || Slides.Length != 8 || PrimaryButton == null || Browser == null || ModelTermsPanel == null)
         { Debug.LogError("Open the authored AIDrivenSetup scene. Canvas references are required."); enabled = false; return; }
-        ja = PlayerPrefs.GetString("AIDrivenFW.Setup.Language", Application.systemLanguage == SystemLanguage.Japanese ? "ja" : "en") == "ja";
+        ja = PlayerPrefs.GetString("AIDrivenFW.Setup.Language", AIDrivenConfig.DefaultLanguage == SystemLanguage.Japanese ? "ja" : "en") == "ja";
         selection = PlayerSetupPlan.Choices().FirstOrDefault() ?? new PlayerSetupPlan { Model = "", ModelSource = "", ModelTerms = "", ModelBytes = 0 };
         var journal = SetupJournal.Load();
         if (journal?.Revision == ModelInfo.CurrentConsentRevision && journal.Plan != null)

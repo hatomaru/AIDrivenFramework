@@ -315,3 +315,36 @@ AIDrivenFramework は
 **「ローカルLLM導入の安全な入り口」** を作るために設計されました。
 
 Issue・PR・改善提案は大歓迎です。
+
+
+### ゲーム中の生成状態を表示する
+
+ユーザー向けには `Runtime/API` の `PlayerAIStatus` プレハブをシーンに追加し、生成前に `playerStatus.Bind(genAI)` を呼びます。Prefab Mode で **Activity Icon** の Image に Sprite を設定し、**Player AI Status** の日英メッセージを編集できます。フォントや文字サイズは子オブジェクトの **Status Text** で調整します。準備・生成時に表示し、待機時は非表示になります。
+
+開発者向け診断には `GenerationStatusIndicator` プレハブを追加し、ゲームが使う `GenAI` インスタンスを渡します。Inspector で **Japanese** を有効にすると、表示が日本語になります。
+
+**Tools > AIDrivenFW > Setup** の **AI Status Display** から、初期言語を指定していずれかのプレハブを現在のシーンに追加できます。追加済みの表示もここから選択できます。
+
+**Tools > AIDrivenFW > Settings** の **Language > Default Language** で、Player Setup と新規ステータス表示の既定言語を指定します。ユーザー向けバッジの動きは **AI Status Display** で省略できます。
+
+ユーザー向けバッジのフェードと移動は **Player AI Status** の **Show Duration**、**Hide Duration**、**Slide Distance** で調整します。時間を 0 にすると即座に切り替わります。ゲームを一時停止中もアニメーションは進みます。
+
+```csharp
+statusIndicator.Bind(ai);
+string reply = await ai.Generate(prompt);
+```
+
+待機中は表示が隠れます。生成中に表示を開くと、バックエンドと送信先を確認し、リクエストを個別に停止できます。
+
+## Ollama でゲーム内の行動を選ぶ
+
+ローカルで Ollama を起動し、`ollama pull tev1:0.8b` で判断モデルを導入します。プレイヤー用の表示 prefab を判断インスタンスに接続すると、System One の応答待ちに稼働表示が出ます。選んだ行動は、現在も実行可能かゲーム側で確認してから適用してください。
+
+```csharp
+var combatDecision = new OllamaCombatDecision();
+playerStatus.Bind(combatDecision.StatusSource);
+
+var action = await combatDecision.ChooseAsync(
+    "The player has 1 HP and can heal immediately. An attack cannot defeat the enemy this turn.",
+    cancellationToken);
+```

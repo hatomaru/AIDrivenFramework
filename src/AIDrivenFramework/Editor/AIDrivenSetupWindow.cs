@@ -3,7 +3,9 @@ using AIDrivenFW.Core;
 using System.Threading;
 using AIDrivenFW.Config;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -42,6 +44,9 @@ public class AIDrivenSetupWindow : EditorWindow
 
     [SerializeField] GenAIConfig developerConfig;
     [SerializeField] DeveloperBackend developerBackend;
+    [SerializeField] StatusDisplay statusDisplay;
+    [SerializeField] StatusLanguage statusLanguage;
+    Vector2 scrollPosition;
     CancellationTokenSource generationCancellation;
     string generationResult;
     MessageType generationResultType;
@@ -54,6 +59,21 @@ public class AIDrivenSetupWindow : EditorWindow
         LlamaCli
     }
 
+    enum StatusDisplay
+    {
+        [InspectorName("Player Status")]
+        Player,
+        [InspectorName("Developer Diagnostics")]
+        Developer
+    }
+
+    enum StatusLanguage
+    {
+        ProjectDefault,
+        English,
+        Japanese
+    }
+
     [MenuItem("Tools/AIDrivenFW/Setup")]
     [MenuItem("Tools/AIDrivenFW/Optional Packages")]
     static void Open()
@@ -63,8 +83,19 @@ public class AIDrivenSetupWindow : EditorWindow
 
     void OnGUI()
     {
+        using (var scroll = new EditorGUILayout.ScrollViewScope(scrollPosition))
+        {
+            scrollPosition = scroll.scrollPosition;
+            DrawSetup();
+        }
+    }
+
+    void DrawSetup()
+    {
         GUILayout.Space(8);
         DrawDeveloperConfig();
+        GUILayout.Space(12);
+        DrawStatusDisplay();
         GUILayout.Space(12);
         GUILayout.Label("Optional Components", EditorStyles.boldLabel);
         GUILayout.Space(4);
@@ -95,6 +126,78 @@ public class AIDrivenSetupWindow : EditorWindow
 
         GUILayout.FlexibleSpace();
         DrawResultMessage();
+    }
+
+    void DrawStatusDisplay()
+    {
+        GUILayout.Label("AI Status Display", EditorStyles.boldLabel);
+        statusDisplay = (StatusDisplay)EditorGUILayout.EnumPopup("Display", statusDisplay);
+        bool player = statusDisplay == StatusDisplay.Player;
+        var scene = SceneManager.GetActiveScene();
+        var existing = FindStatusDisplay(scene, player);
+        string prefabGuid = player ? "e53519ccdb4db6f42a20ca13efd1cee0" : "074bc6a3de18489992cc0b068c017757";
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(prefabGuid));
+
+        if (existing != null)
+        {
+            if (GUILayout.Button("Select Scene Display"))
+                Selection.activeObject = existing.gameObject;
+        }
+        else
+        {
+            statusLanguage = (StatusLanguage)EditorGUILayout.EnumPopup("Language", statusLanguage);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode ||
+                isImporting || PrefabStageUtility.GetCurrentPrefabStage() != null ||
+                !scene.IsValid() || !scene.isLoaded || prefab == null))
+            {
+                if (GUILayout.Button("Add to Active Scene"))
+                {
+                    bool japanese = statusLanguage == StatusLanguage.Japanese ||
+                        (statusLanguage == StatusLanguage.ProjectDefault &&
+                         AIDrivenConfig.DefaultLanguage == SystemLanguage.Japanese);
+                    Selection.activeObject = AddStatusDisplay(prefab, scene, player, japanese);
+                }
+            }
+        }
+
+        if (prefab != null && GUILayout.Button("Select Prefab"))
+            Selection.activeObject = prefab;
+
+        EditorGUILayout.HelpBox(
+            player
+                ? "Edit the icon, messages, and animation in the prefab or on the scene instance. Call PlayerAIStatus.Bind with the GenAI instance your game uses."
+                : "Call GenerationStatusIndicator.Bind with the GenAI instance your game uses to see request details and stop controls.",
+            MessageType.Info);
+    }
+
+    static GenerationStatusIndicator FindStatusDisplay(Scene scene, bool player)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            foreach (var indicator in root.GetComponentsInChildren<GenerationStatusIndicator>(true))
+            {
+                if ((indicator.GetComponent<PlayerAIStatus>() != null) == player)
+                    return indicator;
+            }
+        }
+
+        return null;
+    }
+
+    static GameObject AddStatusDisplay(GameObject prefab, Scene scene, bool player, bool japanese)
+    {
+        var existing = FindStatusDisplay(scene, player);
+        if (existing != null) return existing.gameObject;
+
+        var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+        Undo.RegisterCreatedObjectUndo(instance, "Add AI Status Display");
+        Component display = player ? instance.GetComponent<PlayerAIStatus>() : instance.GetComponent<GenerationStatusIndicator>();
+        var settings = new SerializedObject(display);
+        settings.FindProperty("japanese").boolValue = japanese;
+        settings.ApplyModifiedProperties();
+        return instance;
     }
 
     void DrawDeveloperConfig()
