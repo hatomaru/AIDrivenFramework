@@ -182,7 +182,13 @@ It can be installed from the setup window (optional dependency).
 
 Two sample games are currently included in the optional **Example** package.
 
-To install them, open `Tools > AIDrivenFW > Optional Packages`, select both **Example Scene** and **AISetup**, and click **Install Selected**. The current samples reference components from AISetup and will not compile if Example Scene is installed by itself.
+To install them, open `Tools > AIDrivenFW > Optional Packages`, select both **Example Scene** and **AISetup**, and click **Install Selected**. The samples depend on AISetup. If the setup scene is missing, the installer queues AISetup before Example Scene. When importing the packages manually, import AISetup first.
+
+### Try Guess the Topic
+
+1. Import **TMP Essential Resources** from **Window > TextMeshPro** if missing. Open `Assets/AIDrivenFW/Sample/Sample02_GuessTheTopic_Scene.unity` and enter Play Mode.
+2. On first launch, select **Change Model or Runtime** if needed, then **Continue or Prepare**.
+3. If prompted, review **Runtime Terms** and **Model Terms**. Continue only if you agree. Use **Back or Cancel** to leave setup without accepting.
 
 | Sample | Name | Overview | Executor used by the sample |
 |---|---|---|---|
