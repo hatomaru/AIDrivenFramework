@@ -16,10 +16,10 @@ namespace AIDrivenFW.API
 
         private static int activePreparations;
 
-        /// <summary>Indicates whether any initialization call is checking or preparing the runtime.</summary>
+        /// <summary>モデルとランタイムの初期化中かを返すメソッド</summary>
         public static bool IsPreparing => Volatile.Read(ref activePreparations) > 0;
 
-        /// <summary>Called by the setup scene before it closes, including refusal.</summary>
+        /// <summary>設定シーンの終了と結果を通知する</summary>
         public static void ReportSetupResult(bool succeeded) => setupSucceeded = succeeded;
 
         /// <summary>

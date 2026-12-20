@@ -24,6 +24,10 @@ namespace AIDrivenFW.API
     {
         private AIExecutorContext executor;
         private GenAICore core;
+
+        /// <summary>
+        /// 生成をリクエストするルート
+        /// </summary>
         internal (string Backend, Uri Endpoint) GenerationRoute
         {
             get
@@ -43,8 +47,8 @@ namespace AIDrivenFW.API
         private readonly ConcurrentDictionary<long, CancellationTokenSource> activeRequests =
             new ConcurrentDictionary<long, CancellationTokenSource>();
 
-        /// <summary>Requests cancellation of an active generation by its notification ID.</summary>
-        /// <returns>Whether this call claimed the request for cancellation.</returns>
+        /// <summary>生成処理のキャンセルを行う</summary>
+        /// <returns>生成処理をキャンセルできたか</returns>
         public bool TryCancelGeneration(long requestId)
         {
             if (!activeRequests.TryRemove(requestId, out var cancellation)) return false;
@@ -53,8 +57,8 @@ namespace AIDrivenFW.API
             return true;
         }
 
-        /// <summary>Reports each accepted request by ID, scoped to this GenAI instance.</summary>
-        /// <remarks>Callbacks run on the reporting thread. Unsubscribe when the listener is disabled.</remarks>
+        /// <summary>このGenAIインスタンスの範囲内で、受け付けられた各リクエストをIDごとに報告します。</summary>
+        /// <remarks>コールバックはレポート用スレッドで実行されます。リスナーが無効になったら、登録を解除してください。</remarks>
         public event Action<long, GenerationPhase> GenerationPhaseChanged;
 
         private void ReportGenerationPhase(long requestId, GenerationPhase phase)
@@ -75,13 +79,13 @@ namespace AIDrivenFW.API
             }
         }
 
-        // Accept a raw executor used in tests and for convenience. Wrap into AIProcessCoordinator.
+        // テスト用および利便性のために、生の（rawな）エグゼキュータを受け入れるようにする。これを `AIProcessCoordinator` でラップする。
         public GenAI(IGenerateExecutor generateExecutor)
             : this(new AIExecutorContext(generateExecutor))
         {
         }
 
-        // Convenience overload for tests/internals that pass AIExecutorContext as a named argument.
+        // AIExecutorContextを名前付き引数として渡すテストや内部処理において、利便性を大幅に高めるもの。
         public GenAI(AIExecutorContext executorContext, bool _ = false)
             : this(executorContext)
         {
@@ -172,13 +176,13 @@ namespace AIDrivenFW.API
             core = null;
         }
 
-        // Convenience overload for tests/internals that pass AIExecutorContext as a named argument.
+        // AIExecutorContextを名前付き引数として渡すテストや内部処理において、利便性を大幅に高めるもの。
         public void SetExecutor(AIExecutorContext executorContext, bool _ = false)
         {
             SetExecutor(executorContext);
         }
 
-        // Convenience overload used by tests and callers that hold a raw executor implementation.
+        // 生のエグゼキュータ実装を保持するテストや呼び出し元が利用するための、利便性を高めたオーバーロード。
         public void SetExecutor(IGenerateExecutor aiExecutor)
         {
             if (aiExecutor == null)

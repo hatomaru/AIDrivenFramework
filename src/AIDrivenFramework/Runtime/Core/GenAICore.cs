@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AIDrivenFW.Core
 {
-    /// <summary>The lifecycle phase of an accepted generation request.</summary>
+    /// <summary>生成リクエストの段階</summary>
     public enum GenerationPhase
     {
         Preparing,

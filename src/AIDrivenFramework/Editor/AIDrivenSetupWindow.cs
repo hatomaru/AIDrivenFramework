@@ -5,10 +5,10 @@ using AIDrivenFW.Config;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using System;
 using System.IO;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 
 public class AIDrivenSetupWindow : EditorWindow
 {
@@ -67,6 +67,9 @@ public class AIDrivenSetupWindow : EditorWindow
         Developer
     }
 
+    /// <summary>
+    /// 言語設定
+    /// </summary>
     enum StatusLanguage
     {
         ProjectDefault,
