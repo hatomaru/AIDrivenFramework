@@ -3,6 +3,8 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Fixed
+- Guess the Topic now uses the runtime selected during setup, restores input after failed requests, and counts only successful questions.
 ### Documentation
 - Clarified the sample package import order and first-run setup for Guess the Topic.
 - Documented how to choose from game actions with a local Ollama System One model.

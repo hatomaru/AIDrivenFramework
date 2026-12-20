@@ -186,7 +186,7 @@ To install them, open `Tools > AIDrivenFW > Optional Packages`, select both **Ex
 
 ### Try Guess the Topic
 
-1. Open `Assets/AIDrivenFW/Sample/Sample02_GuessTheTopic_Scene.unity` and enter Play Mode.
+1. Import **TMP Essential Resources** from **Window > TextMeshPro** if missing. Open `Assets/AIDrivenFW/Sample/Sample02_GuessTheTopic_Scene.unity` and enter Play Mode.
 2. On first launch, select **Change Model or Runtime** if needed, then **Continue or Prepare**.
 3. If prompted, review **Runtime Terms** and **Model Terms**. Continue only if you agree. Use **Back or Cancel** to leave setup without accepting.
 
