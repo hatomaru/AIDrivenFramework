@@ -6,6 +6,17 @@ using UnityEngine;
 
 namespace AIDrivenFW.Core
 {
+    /// <summary>生成リクエストの段階</summary>
+    public enum GenerationPhase
+    {
+        Preparing,
+        Generating,
+        Retrying,
+        Completed,
+        Failed,
+        Canceled
+    }
+
     public class GenAICore : IDisposable
     {
         private const int MaxGenerationAttempts = 3;
@@ -32,7 +43,12 @@ namespace AIDrivenFW.Core
         /// <exception cref="TimeoutException">処理が期限内に完了しなかった場合。</exception>
         /// <exception cref="GenAIConfigurationException">AI生成を開始できない構成不備がある場合。</exception>
         /// <exception cref="GenAIExecutionException">3回の試行後も生成が失敗した場合。</exception>
-        public async UniTask<string> GenerateAsync(string input, GenAIConfig genAIConfig = null, Action<string> onUpdate = null, IProgress<float> progress = null, CancellationToken ct = default, int timeoutMs = 120000, StructuredOutputOptions structuredOutput = null)
+        public UniTask<string> GenerateAsync(string input, GenAIConfig genAIConfig = null, Action<string> onUpdate = null, IProgress<float> progress = null, CancellationToken ct = default, int timeoutMs = 120000, StructuredOutputOptions structuredOutput = null)
+            => GenerateWithStatusAsync(input, genAIConfig, onUpdate, progress, ct, timeoutMs, structuredOutput, null);
+
+        internal async UniTask<string> GenerateWithStatusAsync(string input, GenAIConfig genAIConfig,
+            Action<string> onUpdate, IProgress<float> progress, CancellationToken ct, int timeoutMs,
+            StructuredOutputOptions structuredOutput, Action<GenerationPhase> report)
         {
             if (timeoutMs <= 0)
             {
@@ -69,7 +85,7 @@ namespace AIDrivenFW.Core
                     {
                         executorOperationStarted = true;
                         string result = await executor.GenerateAsync(input, genAIConfig, restartForSchema || attempt > 1,
-                            onUpdate, progress, operationToken, timeoutMs);
+                            onUpdate, progress, operationToken, timeoutMs, () => report?.Invoke(GenerationPhase.Generating));
                         operationToken.ThrowIfCancellationRequested();
                         return result;
                     }
@@ -92,6 +108,7 @@ namespace AIDrivenFW.Core
 
                     if (attempt < MaxGenerationAttempts)
                     {
+                        report?.Invoke(GenerationPhase.Retrying);
                         await UniTask.Yield(cancellationToken: operationToken);
                     }
                 }

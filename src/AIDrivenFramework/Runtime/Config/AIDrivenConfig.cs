@@ -76,6 +76,51 @@ namespace AIDrivenFW.Config
         [SerializeField] private ModelInfoConfig[] _ollamaRecommendModelInfos = CreateRecommendedModels(true);
         [SerializeField] private ModelInfoConfig[] _recommendModelInfos = CreateRecommendedModels(false);
 
+        public enum FrameworkLanguage
+        {
+            System,
+            English,
+            Japanese
+        }
+
+        // Missing fields in older assets deserialize to System and normal motion.
+        // Keep the revision at zero until the editor has persisted those defaults.
+        [SerializeField, HideInInspector] private int _configFormatVersion;
+
+#if UNITY_EDITOR
+        private const int CurrentConfigFormat = 1;
+
+        public bool UpgradeConfigFormat()
+        {
+            if (_configFormatVersion >= CurrentConfigFormat) return false;
+            _configFormatVersion = CurrentConfigFormat;
+            return true;
+        }
+#endif
+
+        [Header("Language")]
+        [Tooltip("Default language for framework UI. System follows the device language when supported.")]
+        [SerializeField] private FrameworkLanguage _defaultLanguage;
+
+        [Header("AI Status Display")]
+        [Tooltip("Show and hide player AI status immediately, without fades or slides.")]
+        [SerializeField] private bool _reducePlayerStatusMotion;
+
+        public static SystemLanguage DefaultLanguage
+        {
+            get
+            {
+                switch (Instance?._defaultLanguage)
+                {
+                    case FrameworkLanguage.English: return SystemLanguage.English;
+                    case FrameworkLanguage.Japanese: return SystemLanguage.Japanese;
+                    default: return Application.systemLanguage == SystemLanguage.Japanese
+                        ? SystemLanguage.Japanese : SystemLanguage.English;
+                }
+            }
+        }
+        public bool ReducePlayerStatusMotion => _reducePlayerStatusMotion;
+
         // Keep the serialized default at zero so assets from before this migration are detected.
         // Increment only when a new recommended-model catalog should be offered to existing users.
         public const int RecommendedModelsRevision = 0;
@@ -159,6 +204,7 @@ namespace AIDrivenFW.Config
                     {
                         instance = CreateInstance<AIDrivenConfig>();
                         // Newly created assets already contain the current catalog.
+                        instance.UpgradeConfigFormat();
                         instance.ReviewRecommendedModelsUpdate(false);
 
                         string folder = "Assets/AIDrivenFW/Resources";
@@ -236,6 +282,8 @@ namespace AIDrivenFW.Config
         /// </summary>
         public void ResetToDefaults()
         {
+            _defaultLanguage = FrameworkLanguage.System;
+            _reducePlayerStatusMotion = false;
             _baseFilePath = s_baseFilePath;
             _aiSoftwareFileName = s_aiSoftwareFileName;
             _tempFilePath = s_tempFilePath;

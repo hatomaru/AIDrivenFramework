@@ -4,10 +4,11 @@ using AIDrivenFW.Config;
 
 public class AiDriven_AIConfigEditorWindow : EditorWindow
 {
-    AIDrivenConfig config;
-    UnityEditor.SerializedObject serializedConfig;
-    UnityEditor.Editor configEditor;
-    Vector2 scrollPosition;
+    private const string StartupLanguageProperty = "_defaultLanguage";
+    private static readonly string[] LanguageNames = { "System", "English", "日本語" };
+    private AIDrivenConfig config;
+    private SerializedObject serializedConfig;
+    private Vector2 scrollPosition;
 
     [MenuItem("Tools/AIDrivenFW/Settings")]
     public static void Open()
@@ -17,43 +18,20 @@ public class AiDriven_AIConfigEditorWindow : EditorWindow
 
     void OnEnable()
     {
-        config = AIDrivenConfig.Instance;
-        if (config != null)
-        {
-            serializedConfig = new UnityEditor.SerializedObject(config);
-            configEditor = UnityEditor.Editor.CreateEditor(config);
-        }
+        SelectConfig(AIDrivenConfig.Instance);
     }
 
-    void OnDisable()
+    private void SelectConfig(AIDrivenConfig selected)
     {
-        if (configEditor != null)
-        {
-            UnityEngine.Object.DestroyImmediate(configEditor);
-            configEditor = null;
-        }
+        config = selected;
+        serializedConfig = config != null ? new SerializedObject(config) : null;
     }
 
     void OnGUI()
     {
-        // Allow selecting a different config asset
-        var newConfig = (AIDrivenConfig)EditorGUILayout.ObjectField("Config", config, typeof(AIDrivenConfig), false);
-        if (newConfig != config)
-        {
-            config = newConfig;
-            if (config != null)
-            {
-                serializedConfig = new UnityEditor.SerializedObject(config);
-                if (configEditor != null) Object.DestroyImmediate(configEditor);
-                configEditor = UnityEditor.Editor.CreateEditor(config);
-            }
-            else
-            {
-                serializedConfig = null;
-                if (configEditor != null) Object.DestroyImmediate(configEditor);
-                configEditor = null;
-            }
-        }
+        var selected = (AIDrivenConfig)EditorGUILayout.ObjectField("Config", config, typeof(AIDrivenConfig), false);
+        if (selected != config)
+            SelectConfig(selected);
 
         if (config == null)
         {
@@ -61,16 +39,25 @@ public class AiDriven_AIConfigEditorWindow : EditorWindow
             return;
         }
 
+        serializedConfig.Update();
+        var language = serializedConfig.FindProperty(StartupLanguageProperty);
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.PrefixLabel("Default Language");
+        language.enumValueIndex = GUILayout.Toolbar(language.enumValueIndex, LanguageNames);
+        EditorGUILayout.EndHorizontal();
+        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition);
         EditorGUILayout.LabelField("AI Settings", EditorStyles.boldLabel);
-
-        // Draw the default inspector for the config so all serialized fields can be edited
-        if (configEditor != null)
+        using (new EditorGUI.DisabledScope(true))
+            EditorGUILayout.PropertyField(serializedConfig.FindProperty("m_Script"));
+        var property = serializedConfig.GetIterator();
+        for (bool visible = property.NextVisible(true); visible; visible = property.NextVisible(false))
         {
-            serializedConfig.Update();
-            configEditor.OnInspectorGUI();
-            serializedConfig.ApplyModifiedProperties();
+            if (property.name == "m_Script" || property.name == StartupLanguageProperty)
+                continue;
+            EditorGUILayout.PropertyField(property, includeChildren: true);
         }
-
+        EditorGUILayout.EndScrollView();
+        serializedConfig.ApplyModifiedProperties();
         GUILayout.Space(10);
         EditorGUILayout.BeginHorizontal();
         if (GUILayout.Button("Save"))
@@ -82,13 +69,9 @@ public class AiDriven_AIConfigEditorWindow : EditorWindow
         {
             if (EditorUtility.DisplayDialog("Reset Defaults", "Reset config to default values?", "Reset", "Cancel"))
             {
+                Undo.RecordObject(config, "Reset AI Config");
                 config.ResetToDefaults();
-                // Refresh serialized object and editor
-                serializedConfig = new UnityEditor.SerializedObject(config);
-                if (configEditor != null) Object.DestroyImmediate(configEditor);
-                configEditor = UnityEditor.Editor.CreateEditor(config);
                 serializedConfig.Update();
-                serializedConfig.ApplyModifiedProperties();
                 SaveConfig();
             }
         }
@@ -108,9 +91,9 @@ public class AiDriven_AIConfigEditorWindow : EditorWindow
 
 // Run after imports have settled, never from a ScriptableObject constructor or OnValidate.
 [InitializeOnLoad]
-internal static class AIDrivenRecommendedModelsUpgrade
+internal static class AIDrivenConfigUpgrade
 {
-    static AIDrivenRecommendedModelsUpgrade()
+    static AIDrivenConfigUpgrade()
     {
         Schedule();
     }
@@ -134,10 +117,17 @@ internal static class AIDrivenRecommendedModelsUpgrade
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             var config = AssetDatabase.LoadAssetAtPath<AIDrivenConfig>(path);
-            if (config == null || !config.HasPendingRecommendedModelsUpdate) continue;
+            if (config == null || EditorUtility.IsDirty(config)) continue;
             // A read-only asset cannot persist the decision; wait for a later reload/import.
             if (!AssetDatabase.IsOpenForEdit(path)) continue;
 
+            if (config.UpgradeConfigFormat())
+            {
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssetIfDirty(config);
+            }
+
+            if (!config.HasPendingRecommendedModelsUpdate) continue;
             bool updateModels = EditorUtility.DisplayDialog(
                 "AIDrivenFW: Update Recommended Models",
                 $"{path}\n\n" +
@@ -163,7 +153,7 @@ internal class AIDrivenConfigUpgradePostprocessor : AssetPostprocessor
         foreach (string path in importedAssets)
         {
             if (!path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase)) continue;
-            AIDrivenRecommendedModelsUpgrade.Schedule();
+            AIDrivenConfigUpgrade.Schedule();
             break;
         }
     }

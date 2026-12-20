@@ -14,6 +14,7 @@ namespace AIDrivenFW.Core
     public sealed class HttpJsonExecutor : IGenerateExecutor
     {
         private readonly string endpoint;
+        internal Uri Endpoint { get; }
         private readonly Func<string, string> selectOutput;
         private readonly HttpClient client;
 
@@ -23,6 +24,7 @@ namespace AIDrivenFW.Core
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                 throw new ArgumentException("An absolute HTTP(S) endpoint is required.", nameof(endpoint));
             this.endpoint = endpoint;
+            Endpoint = uri;
             this.selectOutput = selectOutput;
             this.client = client;
         }

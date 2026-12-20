@@ -3,7 +3,16 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Documentation
+- Documented how to choose from game actions with a local Ollama System One model.
 ### Added
+- Added a local Ollama System One combat decision example using tev1:0.8b and the runtime activity display.
+- Added a framework-wide default language for Player Setup and new status displays, and a reduced-motion setting for player badges.
+- Added an AI Status Display section to Framework Setup to select or add the player and developer prefabs to the active scene.
+- Added a player-facing AI status Canvas prefab with an editable icon, bilingual messages, and adjustable fade and slide transitions.
+- Show runtime setup activity in the AI status indicator, including before a generation instance is bound.
+- Added per-request generation lifecycle notifications and cancellation by request ID on GenAI instances.
+- Added a bilingual generation activity indicator with backend and HTTP destination details, stop controls, and automatic hiding when idle.
 - Added a Setup menu entry with llama.cpp backend selection, dependency diagnostics, configuration asset creation, and Play Mode test generation.
 - Added request-level structured output control using JSON Schema sources written in JSON or YAML.
 - Added Core-side YAML-to-JSON Schema normalization before generation.

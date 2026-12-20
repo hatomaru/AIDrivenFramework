@@ -8,7 +8,7 @@ public class AIDriven_LocalizationManager : MonoBehaviour
 
     private void Awake()
     {
-        currentLanguage = Application.systemLanguage;
+        currentLanguage = AIDrivenFW.Config.AIDrivenConfig.DefaultLanguage;
     }
 
     /// <summary>

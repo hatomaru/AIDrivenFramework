@@ -309,3 +309,36 @@ AIDrivenFramework was created to provide
 a **safe entry point for local LLM integration in Unity**.
 
 Issues, PRs, and feedback are welcome.
+
+
+### Generation status in a game scene
+
+For players, add the `PlayerAIStatus` prefab from `Runtime/API` to your scene and call `playerStatus.Bind(genAI)` before starting generation. Set the **Activity Icon** Image sprite and edit the English or Japanese messages on **Player AI Status** in Prefab Mode. The **Status Text** child controls typography. The badge appears during setup or generation and hides when idle.
+
+For developer diagnostics, add the `GenerationStatusIndicator` prefab and bind it to the same `GenAI` instance your game uses. Enable **Japanese** in the Inspector for Japanese labels.
+
+In **Tools > AIDrivenFW > Setup**, use **AI Status Display** to add either prefab to the active scene, choose its initial language, or select an existing display.
+
+In **Tools > AIDrivenFW > Settings**, use **Language > Default Language** to set the framework default for Player Setup and new status displays. Enable reduced motion for player badges under **AI Status Display**.
+
+Adjust **Show Duration**, **Hide Duration**, and **Slide Distance** on **Player AI Status** to tune the badge animation. A duration of zero makes that transition immediate. The animation uses unscaled time, so it continues while gameplay is paused.
+
+```csharp
+statusIndicator.Bind(ai);
+string reply = await ai.Generate(prompt);
+```
+
+The indicator hides while idle. Open it during generation to see the configured backend and destination and stop an individual request.
+
+## Local combat decisions with Ollama
+
+With local Ollama running, install the decision model with `ollama pull tev1:0.8b`. Bind the player status prefab to the decision instance to show activity during the System One request. Check that the selected action is still legal before applying it.
+
+```csharp
+var combatDecision = new OllamaCombatDecision();
+playerStatus.Bind(combatDecision.StatusSource);
+
+var action = await combatDecision.ChooseAsync(
+    "The player has 1 HP and can heal immediately. An attack cannot defeat the enemy this turn.",
+    cancellationToken);
+```

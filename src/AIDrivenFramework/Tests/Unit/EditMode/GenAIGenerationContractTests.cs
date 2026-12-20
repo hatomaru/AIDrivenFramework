@@ -16,6 +16,77 @@ namespace AIDrivenFW.Tests.Unit
     public class GenAIGenerationContractTests
     {
         [Test]
+        public async Task Generate_ReportsRetryAndCompletionForTheSameRequest()
+        {
+            var executor = new FakeAIExecutor("fake", "recovered");
+            executor.EnqueueGenerateFailure(new GenAIRetryableException("transient"));
+            var genAI = new GenAI(executor);
+            var phases = new System.Collections.Generic.List<(long Id, GenerationPhase Phase)>();
+            genAI.GenerationPhaseChanged += (id, phase) => phases.Add((id, phase));
+
+            string result = await genAI.Generate("input").AsTask();
+
+            Assert.AreEqual("recovered", result);
+            long requestId = phases[0].Id;
+            CollectionAssert.AreEqual(new[]
+            {
+                (requestId, GenerationPhase.Preparing),
+                (requestId, GenerationPhase.Generating),
+                (requestId, GenerationPhase.Retrying),
+                (requestId, GenerationPhase.Generating),
+                (requestId, GenerationPhase.Completed)
+            }, phases);
+        }
+
+        [Test]
+        public async Task Generate_WhenCallerCancels_ReportsCanceledForTheSameRequest()
+        {
+            var executor = new FakeAIExecutor("fake", "response");
+            executor.BlockGeneration();
+            var genAI = new GenAI(executor);
+            using var cts = new CancellationTokenSource();
+            var phases = new System.Collections.Generic.List<(long Id, GenerationPhase Phase)>();
+            genAI.GenerationPhaseChanged += (id, phase) => phases.Add((id, phase));
+
+            Task<string> generation = genAI.Generate("input", ct: cts.Token, timeoutMs: 5000).AsTask();
+            await executor.GenerationStarted;
+            cts.Cancel();
+            await CaptureExceptionAsync<OperationCanceledException>(generation);
+
+            long requestId = phases[0].Id;
+            CollectionAssert.AreEqual(new[]
+            {
+                (requestId, GenerationPhase.Preparing),
+                (requestId, GenerationPhase.Generating),
+                (requestId, GenerationPhase.Canceled)
+            }, phases);
+        }
+
+        [Test]
+        public async Task Generate_WhenStoppedByRequestId_ReportsCanceledAndRetiresTheId()
+        {
+            var executor = new FakeAIExecutor("fake", "response");
+            executor.BlockGeneration();
+            var genAI = new GenAI(executor);
+            long requestId = 0;
+            GenerationPhase lastPhase = default;
+            genAI.GenerationPhaseChanged += (id, phase) =>
+            {
+                requestId = id;
+                lastPhase = phase;
+            };
+
+            Task<string> generation = genAI.Generate("input", timeoutMs: 5000).AsTask();
+            await executor.GenerationStarted;
+            Assert.IsFalse(genAI.TryCancelGeneration(requestId + 1));
+            Assert.IsTrue(genAI.TryCancelGeneration(requestId));
+            await CaptureExceptionAsync<OperationCanceledException>(generation);
+
+            Assert.AreEqual(GenerationPhase.Canceled, lastPhase);
+            Assert.IsFalse(genAI.TryCancelGeneration(requestId));
+        }
+
+        [Test]
         public void TryTerminateProcess_WhenProcessWasNeverStarted_DoesNotLogError()
         {
             using var process = new System.Diagnostics.Process();
