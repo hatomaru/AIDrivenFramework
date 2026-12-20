@@ -91,9 +91,9 @@ public class AiDriven_AIConfigEditorWindow : EditorWindow
 
 // Run after imports have settled, never from a ScriptableObject constructor or OnValidate.
 [InitializeOnLoad]
-internal static class AIDrivenRecommendedModelsUpgrade
+internal static class AIDrivenConfigUpgrade
 {
-    static AIDrivenRecommendedModelsUpgrade()
+    static AIDrivenConfigUpgrade()
     {
         Schedule();
     }
@@ -117,10 +117,17 @@ internal static class AIDrivenRecommendedModelsUpgrade
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             var config = AssetDatabase.LoadAssetAtPath<AIDrivenConfig>(path);
-            if (config == null || !config.HasPendingRecommendedModelsUpdate) continue;
+            if (config == null || EditorUtility.IsDirty(config)) continue;
             // A read-only asset cannot persist the decision; wait for a later reload/import.
             if (!AssetDatabase.IsOpenForEdit(path)) continue;
 
+            if (config.UpgradeConfigFormat())
+            {
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssetIfDirty(config);
+            }
+
+            if (!config.HasPendingRecommendedModelsUpdate) continue;
             bool updateModels = EditorUtility.DisplayDialog(
                 "AIDrivenFW: Update Recommended Models",
                 $"{path}\n\n" +
@@ -146,7 +153,7 @@ internal class AIDrivenConfigUpgradePostprocessor : AssetPostprocessor
         foreach (string path in importedAssets)
         {
             if (!path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase)) continue;
-            AIDrivenRecommendedModelsUpgrade.Schedule();
+            AIDrivenConfigUpgrade.Schedule();
             break;
         }
     }

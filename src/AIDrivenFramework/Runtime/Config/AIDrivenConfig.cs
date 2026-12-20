@@ -83,6 +83,21 @@ namespace AIDrivenFW.Config
             Japanese
         }
 
+        // Missing fields in older assets deserialize to System and normal motion.
+        // Keep the revision at zero until the editor has persisted those defaults.
+        [SerializeField, HideInInspector] private int _configFormatVersion;
+
+#if UNITY_EDITOR
+        private const int CurrentConfigFormat = 1;
+
+        public bool UpgradeConfigFormat()
+        {
+            if (_configFormatVersion >= CurrentConfigFormat) return false;
+            _configFormatVersion = CurrentConfigFormat;
+            return true;
+        }
+#endif
+
         [Header("Language")]
         [Tooltip("Default language for framework UI. System follows the device language when supported.")]
         [SerializeField] private FrameworkLanguage _defaultLanguage;
@@ -189,6 +204,7 @@ namespace AIDrivenFW.Config
                     {
                         instance = CreateInstance<AIDrivenConfig>();
                         // Newly created assets already contain the current catalog.
+                        instance.UpgradeConfigFormat();
                         instance.ReviewRecommendedModelsUpdate(false);
 
                         string folder = "Assets/AIDrivenFW/Resources";
