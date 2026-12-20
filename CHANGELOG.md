@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Documentation
+- Clarified the sample package import order and first-run setup for Guess the Topic.
 - Documented how to choose from game actions with a local Ollama System One model.
 ### Added
 - Added a local Ollama System One combat decision example using tev1:0.8b and the runtime activity display.
