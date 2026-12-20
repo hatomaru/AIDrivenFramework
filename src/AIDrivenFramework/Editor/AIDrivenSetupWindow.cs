@@ -152,9 +152,8 @@ public class AIDrivenSetupWindow : EditorWindow
             {
                 if (GUILayout.Button("Add to Active Scene"))
                 {
-                    bool japanese = statusLanguage == StatusLanguage.Japanese ||
-                        (statusLanguage == StatusLanguage.ProjectDefault &&
-                         AIDrivenConfig.DefaultLanguage == SystemLanguage.Japanese);
+                    bool? japanese = statusLanguage == StatusLanguage.ProjectDefault
+                        ? (bool?)null : statusLanguage == StatusLanguage.Japanese;
                     Selection.activeObject = AddStatusDisplay(prefab, scene, player, japanese);
                 }
             }
@@ -186,7 +185,7 @@ public class AIDrivenSetupWindow : EditorWindow
         return null;
     }
 
-    static GameObject AddStatusDisplay(GameObject prefab, Scene scene, bool player, bool japanese)
+    static GameObject AddStatusDisplay(GameObject prefab, Scene scene, bool player, bool? japanese)
     {
         var existing = FindStatusDisplay(scene, player);
         if (existing != null) return existing.gameObject;
@@ -195,7 +194,17 @@ public class AIDrivenSetupWindow : EditorWindow
         Undo.RegisterCreatedObjectUndo(instance, "Add AI Status Display");
         Component display = player ? instance.GetComponent<PlayerAIStatus>() : instance.GetComponent<GenerationStatusIndicator>();
         var settings = new SerializedObject(display);
-        settings.FindProperty("japanese").boolValue = japanese;
+        if (player)
+        {
+            var language = !japanese.HasValue ? PlayerAIStatus.DisplayLanguage.ProjectDefault :
+                japanese.Value ? PlayerAIStatus.DisplayLanguage.Japanese : PlayerAIStatus.DisplayLanguage.English;
+            settings.FindProperty("language").intValue = (int)language;
+        }
+        else
+        {
+            settings.FindProperty("japanese").boolValue = japanese ??
+                (AIDrivenConfig.DefaultLanguage == SystemLanguage.Japanese);
+        }
         settings.ApplyModifiedProperties();
         return instance;
     }

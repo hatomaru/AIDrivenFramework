@@ -11,7 +11,15 @@ namespace AIDrivenFW.API
     {
         [SerializeField] private GameObject badge;
         [SerializeField] private Text message;
-        [SerializeField] private bool japanese;
+        [SerializeField] private DisplayLanguage language;
+        [SerializeField, HideInInspector] private bool japanese; // Legacy prefab override.
+
+        public enum DisplayLanguage
+        {
+            ProjectDefault,
+            English,
+            Japanese
+        }
 
         [Header("Animation")]
         [SerializeField, Min(0f)] private float showDuration = 0.18f;
@@ -66,21 +74,24 @@ namespace AIDrivenFW.API
         {
             if (badgeOpacity == null || message == null) return;
 
+            bool useJapanese = language == DisplayLanguage.Japanese ||
+                (language == DisplayLanguage.ProjectDefault &&
+                 (japanese || AIDrivenConfig.DefaultLanguage == SystemLanguage.Japanese));
             string currentMessage = null;
             if (Indicator.HasActiveRequests)
             {
                 if (Indicator.UsesExternalEndpoint)
                     currentMessage = Indicator.IsRetrying
-                        ? (japanese ? onlineRetryMessageJa : onlineRetryMessage)
-                        : (japanese ? onlineMessageJa : onlineMessage);
+                        ? (useJapanese ? onlineRetryMessageJa : onlineRetryMessage)
+                        : (useJapanese ? onlineMessageJa : onlineMessage);
                 else
                     currentMessage = Indicator.IsRetrying
-                        ? (japanese ? retryMessageJa : retryMessage)
-                        : (japanese ? workingMessageJa : workingMessage);
+                        ? (useJapanese ? retryMessageJa : retryMessage)
+                        : (useJapanese ? workingMessageJa : workingMessage);
             }
             else if (AIDrivenInitializer.IsPreparing)
             {
-                currentMessage = japanese ? setupMessageJa : setupMessage;
+                currentMessage = useJapanese ? setupMessageJa : setupMessage;
             }
 
             if (currentMessage != null && message.text != currentMessage)
